@@ -1,4 +1,5 @@
 """Frame codec: SOF | LEN | SEQ | CMD | DATA | CRC16 (CRC-16/CCITT-FALSE over LEN..DATA)."""
+#C'est le fichier qui construit et analyse les trames.
 from dataclasses import dataclass
 
 from .protocol import MAX_DATA, MAX_PAYLOAD, SOF
@@ -31,6 +32,7 @@ class Frame:
     data: bytes = b""
 
 
+#Le calcul CRC16.
 def crc16_ccitt_false(data: bytes, crc: int = 0xFFFF) -> int:
     """CRC-16/CCITT-FALSE: poly 0x1021, init 0xFFFF, no reflection, no final xor."""
     for byte in data:
@@ -39,7 +41,7 @@ def crc16_ccitt_false(data: bytes, crc: int = 0xFFFF) -> int:
             crc = ((crc << 1) ^ 0x1021) & 0xFFFF if crc & 0x8000 else (crc << 1) & 0xFFFF
     return crc
 
-
+#encode() : transforme les informations en octets.
 def encode(seq: int, cmd: int, data: bytes = b"") -> bytes:
     if not 0 <= seq <= 0xFF:
         raise ValueError("seq must fit in one byte")
@@ -51,6 +53,7 @@ def encode(seq: int, cmd: int, data: bytes = b"") -> bytes:
     return bytes([SOF]) + body + crc16_ccitt_false(body).to_bytes(2, "big")
 
 
+#decode() : vérifie les octets reçus et extrait les informations.
 def decode(raw: bytes) -> Frame:
     """Decode exactly one complete frame, raising a FrameError subclass otherwise."""
     if len(raw) < 1:

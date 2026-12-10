@@ -1,3 +1,4 @@
+#Contient les commandes et les statuts.
 """Protocol constants, shared with firmware/protocol.h (see docs/PROTOCOL.md)."""
 from enum import IntEnum
 

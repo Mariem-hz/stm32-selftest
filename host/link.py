@@ -1,3 +1,4 @@
+#Utilise pyserial pour communiquer avec la carte via un port série
 """Serial link to the board. pyserial is imported lazily so the codec and its
 tests work on a machine without pyserial or without any hardware.
 

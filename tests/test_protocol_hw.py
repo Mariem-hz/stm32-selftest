@@ -1,5 +1,5 @@
 """Tests that talk to the real board. Skipped unless --port is given.
-They need the firmware command interpreter (not written yet)."""
+The command interpreter is firmware/interpreter.c; these tests need it flashed on the board."""
 import pytest
 
 from host import frame

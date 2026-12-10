@@ -20,6 +20,8 @@
 #include "main.h"
 #include "usart.h"
 #include "gpio.h"
+#include "protocol.h"
+#include "interpreter.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -45,6 +47,19 @@
 
 /* USER CODE BEGIN PV */
 static uint8_t rx_byte;
+
+#define RX_RING_SIZE   128u   /* power of 2 */
+#define RX_TIMEOUT_MS  100u   /* REQ-ROB-01: drop a truncated frame after 100 ms */
+
+static uint8_t rx_byte;                       /* byte being received */
+static volatile uint8_t rx_ring[RX_RING_SIZE];
+static volatile uint8_t rx_head;              /* written by the interrupt */
+static volatile uint8_t rx_tail;              /* read by the main loop */
+
+static proto_parser_t parser;
+static interp_t interp;
+static uint8_t tx_buf[PROTO_MAX_FRAME];
+static uint32_t last_rx_tick;
 /* USER CODE END PV */
 
 /* Private function prototypes -----------------------------------------------*/
@@ -90,6 +105,11 @@ int main(void)
   MX_USART2_UART_Init();
   /* USER CODE BEGIN 2 */
   HAL_UART_Receive_IT(&huart2, &rx_byte, 1);
+
+  proto_init(&parser);
+  interp_init(&interp);
+  last_rx_tick = HAL_GetTick();
+  HAL_UART_Receive_IT(&huart2, &rx_byte, 1);
   /* USER CODE END 2 */
 
   /* Infinite loop */
@@ -99,6 +119,26 @@ int main(void)
     /* USER CODE END WHILE */
 
     /* USER CODE BEGIN 3 */
+	  while (rx_tail != rx_head) {
+	      uint8_t b = rx_ring[rx_tail & (RX_RING_SIZE - 1u)];
+	      rx_tail++;
+	      last_rx_tick = HAL_GetTick();
+
+	      proto_event_t ev = proto_feed(&parser, b);
+	      size_t n = interp_handle(&interp, ev, &parser, tx_buf);
+	      if (n > 0u) {
+	          HAL_UART_Transmit(&huart2, tx_buf, (uint16_t)n, 100);
+	      }
+	      if (interp.reset_requested) {
+	          NVIC_SystemReset();   /* the reply has been sent */
+	      }
+	  }
+
+	  /* Truncated frame: nothing received for 100 ms while a frame was in progress.
+	   * parser.state 0 means "waiting for SOF" (idle). */
+	  if (parser.state != 0u && (HAL_GetTick() - last_rx_tick) > RX_TIMEOUT_MS) {
+	      proto_reset(&parser);
+	  }
   }
   /* USER CODE END 3 */
 }
@@ -148,8 +188,18 @@ void SystemClock_Config(void)
 void HAL_UART_RxCpltCallback(UART_HandleTypeDef *huart)
 {
     if (huart->Instance == USART2) {
-        HAL_UART_Transmit(&huart2, &rx_byte, 1, 10);   /* renvoie l'octet */
-        HAL_UART_Receive_IT(&huart2, &rx_byte, 1);     /* attend le suivant */
+        if ((uint8_t)(rx_head - rx_tail) < RX_RING_SIZE) {   /* drop if full */
+            rx_ring[rx_head & (RX_RING_SIZE - 1u)] = rx_byte;
+            rx_head++;
+        }
+        HAL_UART_Receive_IT(&huart2, &rx_byte, 1);
+    }
+}
+
+void HAL_UART_ErrorCallback(UART_HandleTypeDef *huart)
+{
+    if (huart->Instance == USART2) {
+        HAL_UART_Receive_IT(&huart2, &rx_byte, 1);   /* restart after an overrun */
     }
 }
 /* USER CODE END 4 */

@@ -1,4 +1,4 @@
-# UART Command Protocol (draft v0.1)
+# UART Command Protocol (v0.2)
 
 ## Frame format
 | Field | Size | Description |
@@ -27,6 +27,37 @@ Response: same format, CMD = request CMD | 0x80, first DATA byte = status.
 | 0x20 | DAC_SET | value (u12) | status |
 | 0x21 | ADC_READ | none | value (u12) |
 | 0x30 | RESET | none | status |
+
+## Multi-byte fields
+All 16-bit fields are big-endian (most significant byte first), like the CRC.
+
+| Command | Request DATA | Response DATA |
+|---------|--------------|---------------|
+| GET_VERSION | none | status, major, minor |
+| GPIO_WRITE | level (u8, 0 or 1) | status |
+| GPIO_READ | none | status, level (u8) |
+| GPIO_LATENCY | none | status, latency_us (u16) |
+| PWM_SET | freq_hz (u16), duty_permille (u16, 0..1000) | status |
+| PWM_MEASURE | none | status, duty_permille (u16) |
+| DAC_SET | value (u16, 0..4095) | status |
+| ADC_READ | none | status, value (u16, 0..4095) |
+| RESET | none | status |
+
+Example: PWM_SET with 1000 Hz and 500 permille gives DATA = 03 E8 01 F4.
+Every response starts with the status byte, so the values above come after it.
+
+## Error handling (implemented in firmware/interpreter.c)
+| Event | Response |
+|-------|----------|
+| Valid frame, known command | status OK (or the command's own error) |
+| Valid frame, unknown CMD | UNKNOWN_CMD, SEQ and CMD echoed |
+| Valid frame, wrong number of DATA bytes | BAD_LEN, SEQ and CMD echoed |
+| CRC mismatch | BAD_CRC, SEQ and CMD read from the corrupted frame (they may be wrong) |
+| LEN outside 1..64 | BAD_LEN with SEQ = 0 and CMD = 0x80 (frame never read) |
+| Truncated frame | no response; the RX timeout (about 100 ms) resets the parser |
+
+Hardware commands (0x02 to 0x04, 0x10, 0x11, 0x20, 0x21) answer UNKNOWN_CMD until
+they are implemented (days 2 to 5).
 
 ## Requirements (examples, traceability IDs)
 - REQ-PROTO-01: invalid CRC shall be rejected with BAD_CRC.
