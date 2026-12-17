@@ -20,8 +20,7 @@
 #include "main.h"
 #include "usart.h"
 #include "gpio.h"
-#include "protocol.h"
-#include "interpreter.h"
+#include "hw_board.h"
 
 /* Private includes ----------------------------------------------------------*/
 /* USER CODE BEGIN Includes */
@@ -111,6 +110,8 @@ int main(void)
   last_rx_tick = HAL_GetTick();
   HAL_UART_Receive_IT(&huart2, &rx_byte, 1);
   //HAL_UART_Transmit(&huart2, (uint8_t *)"HELLO\r\n", 7, 100);   /* temporary test, remove later */
+  hw_board_init();
+  interp_set_hw(&interp, &hw_board_ops);
   /* USER CODE END 2 */
 
   /* Infinite loop */

@@ -27,3 +27,11 @@ class Status(IntEnum):
     UNKNOWN_CMD = 0x03
     BAD_PARAM = 0x04
     BUSY = 0x05
+    TIMEOUT = 0x06
+
+CPU_HZ = 168_000_000      # STM32F407 core clock: converts DWT cycles to time
+
+
+def cycles_to_us(cycles: int) -> float:
+    """Convert CPU cycles (GPIO_LATENCY answer) to microseconds."""
+    return cycles * 1_000_000 / CPU_HZ

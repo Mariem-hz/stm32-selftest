@@ -10,8 +10,8 @@ measurement campaign, never after.
 | REQ-PROTO-02 | An unknown command returns UNKNOWN_CMD. | test_protocol_hw.py, test_interpreter_c.py | C level: passing. Board: to run (day 2) |
 | REQ-PROTO-03 | A LEN outside 1..64 returns BAD_LEN. | test_interpreter_c.py, test_robustness.py | C level: passing. Board: to write |
 | REQ-PROTO-04 | The response echoes SEQ and uses CMD OR 0x80. | test_interpreter_c.py | C level: passing |
-| REQ-GPIO-01 | GPIO_READ returns the last level written by GPIO_WRITE. | test_gpio.py | To write (day 3) |
-| REQ-GPIO-02 | GPIO_LATENCY returns the EXTI latency in microseconds. | test_gpio.py | To write (day 3) |
+| REQ-GPIO-01 | GPIO_READ returns the last level written by GPIO_WRITE. | test_gpio.py, test_gpio_c.py | C level: passing. Board: to run |
+| REQ-GPIO-02 | GPIO_LATENCY returns the EXTI latency (in CPU cycles, converted to microseconds by the PC). | test_gpio.py, test_gpio_c.py | C level: passing. Board: to run |
 | REQ-PWM-01 | Measured duty cycle is within +/- [..] % of the requested duty. | test_pwm.py | To write (day 4) |
 | REQ-PWM-02 | Duty cycles of 0 % and 100 % are detected without edges. | test_pwm.py | To write (day 4) |
 | REQ-PWM-03 | An out-of-range PWM parameter returns BAD_PARAM. | test_pwm.py | To write (day 4) |

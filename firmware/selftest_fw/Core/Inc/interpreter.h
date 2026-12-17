@@ -1,5 +1,3 @@
-/* Command interpreter (see docs/PROTOCOL.md). Hardware-independent: it only
- * turns a parser event into a response frame. */
 #ifndef INTERPRETER_H
 #define INTERPRETER_H
 
@@ -16,7 +14,8 @@ typedef enum {
     ST_BAD_LEN = 0x02,
     ST_UNKNOWN_CMD = 0x03,
     ST_BAD_PARAM = 0x04,
-    ST_BUSY = 0x05
+    ST_BUSY = 0x05,
+    ST_TIMEOUT = 0x06
 } cmd_status_t;
 
 typedef enum {
@@ -31,14 +30,23 @@ typedef enum {
     CMD_RESET = 0x30
 } cmd_id_t;
 
+/* What the interpreter needs from the board. A NULL pointer means the
+ * feature is not available: the command answers UNKNOWN_CMD. */
 typedef struct {
-    uint8_t reset_requested; /* set by RESET; main loop resets after the reply is sent */
+    void (*gpio_write)(uint8_t level);
+    uint8_t (*gpio_read)(void);
+    /* Returns 1 and fills *cycles on success, 0 if no edge was seen. */
+    int (*gpio_latency_cycles)(uint16_t *cycles);
+} hw_ops_t;
+
+typedef struct {
+    uint8_t reset_requested;
+    const hw_ops_t *hw;
 } interp_t;
 
 void interp_init(interp_t *it);
+void interp_set_hw(interp_t *it, const hw_ops_t *hw);
 
-/* Builds the response for one parser event into out (>= PROTO_MAX_FRAME bytes).
- * Returns the response size, or 0 when nothing must be sent. */
 size_t interp_handle(interp_t *it, proto_event_t ev, const proto_parser_t *p,
                      uint8_t *out);
 

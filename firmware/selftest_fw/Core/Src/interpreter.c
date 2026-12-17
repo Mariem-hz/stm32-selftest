@@ -15,6 +15,12 @@ static size_t reply(uint8_t *out, uint8_t seq, uint8_t cmd, uint8_t status,
 void interp_init(interp_t *it)
 {
     it->reset_requested = 0;
+    it->hw = NULL;
+}
+
+void interp_set_hw(interp_t *it, const hw_ops_t *hw)
+{
+    it->hw = hw;
 }
 
 size_t interp_handle(interp_t *it, proto_event_t ev, const proto_parser_t *p,
@@ -41,6 +47,7 @@ size_t interp_handle(interp_t *it, proto_event_t ev, const proto_parser_t *p,
     uint8_t seq = proto_frame_seq(p);
     uint8_t cmd = proto_frame_cmd(p);
     uint8_t dlen = proto_frame_dlen(p);
+    const uint8_t *data = proto_frame_data(p);
 
     switch (cmd) {
     case CMD_GET_VERSION: {
@@ -58,8 +65,47 @@ size_t interp_handle(interp_t *it, proto_event_t ev, const proto_parser_t *p,
         it->reset_requested = 1;
         return reply(out, seq, cmd, ST_OK, NULL, 0);
 
+    case CMD_GPIO_WRITE:
+        if (it->hw == NULL || it->hw->gpio_write == NULL) {
+            return reply(out, seq, cmd, ST_UNKNOWN_CMD, NULL, 0);
+        }
+        if (dlen != 1) {
+            return reply(out, seq, cmd, ST_BAD_LEN, NULL, 0);
+        }
+        if (data[0] > 1u) {
+            return reply(out, seq, cmd, ST_BAD_PARAM, NULL, 0);
+        }
+        it->hw->gpio_write(data[0]);
+        return reply(out, seq, cmd, ST_OK, NULL, 0);
+
+    case CMD_GPIO_READ: {
+        if (it->hw == NULL || it->hw->gpio_read == NULL) {
+            return reply(out, seq, cmd, ST_UNKNOWN_CMD, NULL, 0);
+        }
+        if (dlen != 0) {
+            return reply(out, seq, cmd, ST_BAD_LEN, NULL, 0);
+        }
+        const uint8_t level = it->hw->gpio_read() ? 1u : 0u;
+        return reply(out, seq, cmd, ST_OK, &level, 1);
+    }
+
+    case CMD_GPIO_LATENCY: {
+        if (it->hw == NULL || it->hw->gpio_latency_cycles == NULL) {
+            return reply(out, seq, cmd, ST_UNKNOWN_CMD, NULL, 0);
+        }
+        if (dlen != 0) {
+            return reply(out, seq, cmd, ST_BAD_LEN, NULL, 0);
+        }
+        uint16_t cycles = 0;
+        if (!it->hw->gpio_latency_cycles(&cycles)) {
+            return reply(out, seq, cmd, ST_TIMEOUT, NULL, 0);
+        }
+        const uint8_t be[2] = { (uint8_t)(cycles >> 8), (uint8_t)(cycles & 0xFFu) };
+        return reply(out, seq, cmd, ST_OK, be, 2);
+    }
+
     default:
-        /* Includes the hardware commands (GPIO, PWM, DAC, ADC), added on days 2-5. */
+        /* PWM, DAC and ADC commands are added on days 4 and 5. */
         return reply(out, seq, cmd, ST_UNKNOWN_CMD, NULL, 0);
     }
 }
