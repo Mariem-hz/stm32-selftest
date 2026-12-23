@@ -57,8 +57,8 @@ Every response starts with the status byte, so the values above come after it.
 | Truncated frame | no response; the RX timeout (about 100 ms) resets the parser |
 
 GPIO commands (0x02 to 0x04) work once the board is registered with interp_set_hw();
-PWM, DAC and ADC commands (0x10, 0x11, 0x20, 0x21) answer UNKNOWN_CMD until they are
-implemented (days 4 and 5).
+PWM commands (0x10, 0x11) work the same way. DAC and ADC commands (0x20, 0x21) answer
+UNKNOWN_CMD until they are implemented (day 5).
 
 ## GPIO commands (v0.3)
 | Command | Rules |
@@ -71,6 +71,17 @@ The latency is sent in CPU cycles, not microseconds: at 168 MHz one cycle is 5.9
 so a whole number of microseconds would hide the value (it would read 0 or 1). The PC
 converts with host.protocol.cycles_to_us(). The measured time includes the interrupt
 entry and the HAL handler, because it stops in HAL_GPIO_EXTI_Callback.
+
+## PWM commands (v0.3)
+| Command | Rules |
+|---------|-------|
+| PWM_SET | DATA = 4 bytes: freq_hz (u16) then duty_permille (u16). Other size: BAD_LEN. freq outside 10..20000 Hz or duty above 1000: BAD_PARAM, output unchanged. Timer could not start: BUSY. |
+| PWM_MEASURE | No DATA (else BAD_LEN). Returns status, duty_permille (u16) read on the capture input. Edges seen only once: TIMEOUT. |
+
+Duty is in permille (500 = 50 %). At 0 and 1000 the signal has no edges, so the capture
+timer sees nothing: PWM_MEASURE then reads the level of the capture pin and answers 0
+or 1000. The measurement waits at most about one period (plus 5 ms) for each of two
+rising edges, so at 10 Hz a measurement takes up to about 0.2 s.
 
 ## Requirements (examples, traceability IDs)
 - REQ-PROTO-01: invalid CRC shall be rejected with BAD_CRC.

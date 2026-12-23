@@ -36,6 +36,9 @@ def lib(tmp_path_factory):
     c.glue_parser_reset.argtypes = [ctypes.c_void_p]
     c.glue_enable_fake_hw.argtypes = [ctypes.c_void_p]
     c.glue_set_latency.argtypes = [ctypes.c_uint16, ctypes.c_int]
+    c.glue_pwm_freq.restype = ctypes.c_uint16
+    c.glue_pwm_duty.restype = ctypes.c_uint16
+    c.glue_set_pwm_fail.argtypes = [ctypes.c_int]
     return c
 
 

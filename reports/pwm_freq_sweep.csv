@@ -1,0 +1,6 @@
+freq_hz,requested_permille,measured_permille,error_permille
+10,500,500,0
+100,500,500,0
+1000,500,500,0
+10000,500,500,0
+20000,500,500,0

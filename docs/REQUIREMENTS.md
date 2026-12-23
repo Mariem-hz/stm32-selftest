@@ -12,9 +12,9 @@ measurement campaign, never after.
 | REQ-PROTO-04 | The response echoes SEQ and uses CMD OR 0x80. | test_interpreter_c.py | C level: passing |
 | REQ-GPIO-01 | GPIO_READ returns the last level written by GPIO_WRITE. | test_gpio.py, test_gpio_c.py | C level: passing. Board: to run |
 | REQ-GPIO-02 | GPIO_LATENCY returns the EXTI latency (in CPU cycles, converted to microseconds by the PC). | test_gpio.py, test_gpio_c.py | C level: passing. Board: to run |
-| REQ-PWM-01 | Measured duty cycle is within +/- [..] % of the requested duty. | test_pwm.py | To write (day 4) |
-| REQ-PWM-02 | Duty cycles of 0 % and 100 % are detected without edges. | test_pwm.py | To write (day 4) |
-| REQ-PWM-03 | An out-of-range PWM parameter returns BAD_PARAM. | test_pwm.py | To write (day 4) |
+| REQ-PWM-01 | Measured duty cycle is within +/- 1 % (10 permille) of the requested duty, from 10 Hz to 20 kHz. Threshold fixed on 17/12/2026, before any PWM measurement. | test_pwm.py, test_pwm_c.py | C level: passing. Board: to run |
+| REQ-PWM-02 | Duty cycles of 0 % and 100 % are detected without edges. | test_pwm.py, test_pwm_c.py | C level: passing. Board: to run |
+| REQ-PWM-03 | An out-of-range PWM parameter returns BAD_PARAM. | test_pwm.py, test_pwm_c.py | C level: passing. Board: to run |
 | REQ-ADC-01 | ADC reading follows the DAC value within +/- [..] LSB. | test_adc_dac.py | To write (day 5) |
 | REQ-ADC-02 | Offset and gain are measured over the full range. | test_adc_dac.py | To write (day 5) |
 | REQ-ROB-01 | After a truncated frame, the firmware resynchronises. | test_interpreter_c.py, test_robustness.py | C level: passing. Board: to run (day 5) |

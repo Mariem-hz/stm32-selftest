@@ -7,6 +7,10 @@
 #define FW_VERSION_MINOR 1u
 
 #define RESPONSE_FLAG 0x80u
+/* Accepted PWM range (anything else answers BAD_PARAM). */
+#define PWM_FREQ_MIN_HZ   10u
+#define PWM_FREQ_MAX_HZ   20000u
+#define PWM_DUTY_MAX      1000u   /* duty is in permille: 1000 = 100 % */
 
 typedef enum {
     ST_OK = 0x00,
@@ -37,6 +41,11 @@ typedef struct {
     uint8_t (*gpio_read)(void);
     /* Returns 1 and fills *cycles on success, 0 if no edge was seen. */
     int (*gpio_latency_cycles)(uint16_t *cycles);
+    /* Starts the PWM output. Returns 1 on success, 0 if the timer could not start. */
+    int (*pwm_set)(uint16_t freq_hz, uint16_t duty_permille);
+    /* Measures the duty on the capture input. Returns 1 and fills *duty_permille,
+     * 0 if the signal could not be measured (edges seen only once). */
+    int (*pwm_measure)(uint16_t *duty_permille);
 } hw_ops_t;
 
 typedef struct {

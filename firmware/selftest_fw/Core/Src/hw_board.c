@@ -9,6 +9,18 @@
 
 #define LATENCY_TIMEOUT_MS  10u
 
+/* PWM loopback: TIM1_CH1 (PE9) generates, TIM9 (PE5, PWM-input) measures. */
+extern TIM_HandleTypeDef htim1;
+extern TIM_HandleTypeDef htim9;
+
+#define TIMER_CLK_HZ     168000000u   /* APB2 timers: 2 x 84 MHz (see docs/WIRING.md) */
+#define PWM_MAX_TICKS    65000u       /* keeps one period inside the 16-bit counter */
+#define PWM_IN_PORT      GPIOE
+#define PWM_IN_PIN       GPIO_PIN_5
+
+static uint16_t pwm_freq_hz;          /* 0 until PWM_SET has been called */
+static uint8_t  pwm_started;
+
 static volatile uint32_t exti_cycles;   /* DWT->CYCCNT captured in the EXTI callback */
 static volatile uint8_t  exti_seen;
 
@@ -61,9 +73,87 @@ static int board_gpio_latency_cycles(uint16_t *cycles)
     *cycles = (delta > 0xFFFFu) ? 0xFFFFu : (uint16_t)delta;
     return 1;
 }
+/* PWM_SET: choose PSC so that one period fits in 16 bits, then ARR and CCR1.
+ * TIM9 gets the same PSC, so its period also fits and the duty is a pure ratio. */
+static int board_pwm_set(uint16_t freq_hz, uint16_t duty_permille)
+{
+    const uint32_t ticks  = TIMER_CLK_HZ / freq_hz;
+    const uint32_t psc    = ticks / PWM_MAX_TICKS;
+    const uint32_t period = ticks / (psc + 1u);              /* ARR + 1 */
+    const uint32_t pulse  = (period * duty_permille) / 1000u; /* 0 = low, period = high */
 
+    __HAL_TIM_SET_PRESCALER(&htim1, psc);
+    __HAL_TIM_SET_AUTORELOAD(&htim1, period - 1u);
+    __HAL_TIM_SET_COMPARE(&htim1, TIM_CHANNEL_1, pulse);
+    htim1.Instance->EGR = TIM_EGR_UG;                         /* load the new values now */
+
+    /* TIM9 must count the whole period: with a small ARR (CubeMX default is 0)
+     * the counter wraps at once and every capture reads 0. */
+    __HAL_TIM_SET_PRESCALER(&htim9, psc);
+    __HAL_TIM_SET_AUTORELOAD(&htim9, 0xFFFFu);
+    htim9.Instance->EGR = TIM_EGR_UG;
+
+    if (!pwm_started) {
+        if (HAL_TIM_PWM_Start(&htim1, TIM_CHANNEL_1) != HAL_OK) {
+            return 0;
+        }
+        pwm_started = 1;
+    }
+    pwm_freq_hz = freq_hz;
+    return 1;
+}
+
+/* Waits for a capture flag on TIM9; returns 1 if it was set within timeout_ms. */
+static int wait_capture(uint32_t flag, uint32_t timeout_ms)
+{
+    const uint32_t start = HAL_GetTick();
+    while (!__HAL_TIM_GET_FLAG(&htim9, flag)) {
+        if ((HAL_GetTick() - start) > timeout_ms) {
+            return 0;
+        }
+    }
+    return 1;
+}
+
+/* PWM_MEASURE: the first rising edge only restarts the counter, so the period
+ * and the pulse width are read at the second one. No edge at all means the
+ * signal is stuck (duty 0 % or 100 %): the level of PE5 gives the answer. */
+static int board_pwm_measure(uint16_t *duty_permille)
+{
+    const uint32_t wait_ms = (pwm_freq_hz == 0u) ? 20u : (1000u / pwm_freq_hz) + 5u;
+    int ok = 1;
+
+    __HAL_TIM_CLEAR_FLAG(&htim9, TIM_FLAG_CC1 | TIM_FLAG_CC2 | TIM_FLAG_CC1OF | TIM_FLAG_CC2OF);
+    HAL_TIM_IC_Start(&htim9, TIM_CHANNEL_1);
+    HAL_TIM_IC_Start(&htim9, TIM_CHANNEL_2);
+
+    if (!wait_capture(TIM_FLAG_CC1, wait_ms)) {
+        /* no edge: constant level */
+        *duty_permille = (HAL_GPIO_ReadPin(PWM_IN_PORT, PWM_IN_PIN) == GPIO_PIN_SET) ? 1000u : 0u;
+    } else {
+        __HAL_TIM_CLEAR_FLAG(&htim9, TIM_FLAG_CC1 | TIM_FLAG_CC2);
+        if (!wait_capture(TIM_FLAG_CC1, wait_ms)) {
+            ok = 0;   /* one edge only: not a stable PWM */
+        } else {
+            const uint32_t period = HAL_TIM_ReadCapturedValue(&htim9, TIM_CHANNEL_1);
+            const uint32_t pulse  = HAL_TIM_ReadCapturedValue(&htim9, TIM_CHANNEL_2);
+            if (period == 0u) {
+                ok = 0;
+            } else {
+                uint32_t d = (pulse * 1000u + period / 2u) / period;
+                *duty_permille = (uint16_t)((d > 1000u) ? 1000u : d);
+            }
+        }
+    }
+
+    HAL_TIM_IC_Stop(&htim9, TIM_CHANNEL_1);
+    HAL_TIM_IC_Stop(&htim9, TIM_CHANNEL_2);
+    return ok;
+}
 const hw_ops_t hw_board_ops = {
     .gpio_write = board_gpio_write,
     .gpio_read = board_gpio_read,
     .gpio_latency_cycles = board_gpio_latency_cycles,
+    .pwm_set = board_pwm_set,
+    .pwm_measure = board_pwm_measure,
 };

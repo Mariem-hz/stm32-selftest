@@ -105,7 +105,39 @@ size_t interp_handle(interp_t *it, proto_event_t ev, const proto_parser_t *p,
     }
 
     default:
-        /* PWM, DAC and ADC commands are added on days 4 and 5. */
+    	/* DAC and ADC commands are added on day 5. */
+    case CMD_PWM_SET: {
+        if (it->hw == NULL || it->hw->pwm_set == NULL) {
+            return reply(out, seq, cmd, ST_UNKNOWN_CMD, NULL, 0);
+        }
+        if (dlen != 4) {
+            return reply(out, seq, cmd, ST_BAD_LEN, NULL, 0);
+        }
+        const uint16_t freq = (uint16_t)(((uint16_t)data[0] << 8) | data[1]);
+        const uint16_t duty = (uint16_t)(((uint16_t)data[2] << 8) | data[3]);
+        if (freq < PWM_FREQ_MIN_HZ || freq > PWM_FREQ_MAX_HZ || duty > PWM_DUTY_MAX) {
+            return reply(out, seq, cmd, ST_BAD_PARAM, NULL, 0);
+        }
+        if (!it->hw->pwm_set(freq, duty)) {
+            return reply(out, seq, cmd, ST_BUSY, NULL, 0);
+        }
+        return reply(out, seq, cmd, ST_OK, NULL, 0);
+    }
+
+    case CMD_PWM_MEASURE: {
+        if (it->hw == NULL || it->hw->pwm_measure == NULL) {
+            return reply(out, seq, cmd, ST_UNKNOWN_CMD, NULL, 0);
+        }
+        if (dlen != 0) {
+            return reply(out, seq, cmd, ST_BAD_LEN, NULL, 0);
+        }
+        uint16_t duty = 0;
+        if (!it->hw->pwm_measure(&duty)) {
+            return reply(out, seq, cmd, ST_TIMEOUT, NULL, 0);
+        }
+        const uint8_t be[2] = { (uint8_t)(duty >> 8), (uint8_t)(duty & 0xFFu) };
+        return reply(out, seq, cmd, ST_OK, be, 2);
+    }
         return reply(out, seq, cmd, ST_UNKNOWN_CMD, NULL, 0);
     }
 }

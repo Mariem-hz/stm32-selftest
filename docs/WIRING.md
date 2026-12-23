@@ -54,8 +54,8 @@ Debug: SYS -> Serial Wire.
 | USART2 | Async, 115200 8N1, PA2 TX / PA3 RX. NVIC: USART2 global interrupt ON (RX interrupt + ring buffer, needed for the RX timeout) |
 | GPIO PD0 | Output push-pull, no pull, low speed, initial low |
 | GPIO PD1 / EXTI1 | EXTI mode, rising+falling edge, pull-down (defined level if the wire is missing). NVIC: EXTI1 ON |
-| TIM1 CH1 (PE9) | PWM Generation CH1. PSC/ARR set at runtime by PWM_SET. Advanced timer: enable main output (MOE) |
-| TIM9 CH1 (PE5) | PWM Input mode: CH1 rising -> period (direct TI), CH2 falling -> pulse width (indirect TI), slave mode Reset on TI1FP1. 32-bit not available: 16-bit counter, choose PSC so the period fits. 0 % and 100 % produce no edges: PWM_MEASURE must detect "no edge within timeout" and read PE5's level instead |
+| TIM1 CH1 (PE9) | PWM Generation CH1, mode PWM1, polarity high, pin PE9 (AF1), no pull. PSC/ARR/CCR1 set at runtime by PWM_SET (the CubeMX values are placeholders). HAL_TIM_PWM_Start enables the main output (MOE) |
+| TIM9 CH1 (PE5) | PWM Input mode: CH1 rising -> period (direct TI), CH2 falling -> pulse width (indirect TI), slave mode Reset on TI1FP1. CubeMX: TIM9 Combined Channels = "PWM Input on CH1"; pin PE5 (AF3) with a **pull-down**, so the level is 0 when nothing drives it. PSC is set at runtime by PWM_SET (same value as TIM1). 32-bit not available: 16-bit counter, choose PSC so the period fits. 0 % and 100 % produce no edges: PWM_MEASURE must detect "no edge within timeout" and read PE5's level instead |
 | DAC | OUT1 on PA4, output buffer ON (default); it limits the low end near 0 V, so record the measured offset as a finding |
 | ADC1 | IN1 (PA1), 12-bit, single conversion, software trigger, sampling time 144 cycles (high source impedance margin), right alignment |
 | DWT CYCCNT | Not in CubeMX: enable in code (`CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk; DWT->CYCCNT = 0; DWT->CTRL |= 1;`). Resolution 1/168 MHz = 5.95 ns |
