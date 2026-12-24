@@ -1,6 +1,7 @@
 /* Command interpreter (see docs/PROTOCOL.md). Hardware-independent: it only
- * turns a parser event into a response frame, so it compiles on the PC
- * (tests/test_interpreter_c.py) and on the STM32 unchanged. */
+ * turns a parser event into a response frame. The hardware is reached through
+ * a table of function pointers (hw_ops_t), so the same code runs on the PC
+ * (fake hardware in the tests) and on the STM32 (firmware/hw_board.c). */
 #ifndef INTERPRETER_H
 #define INTERPRETER_H
 
@@ -11,13 +12,19 @@
 
 #define RESPONSE_FLAG 0x80u
 
+/* Accepted PWM range (anything else answers BAD_PARAM). */
+#define PWM_FREQ_MIN_HZ   10u
+#define PWM_FREQ_MAX_HZ   20000u
+#define PWM_DUTY_MAX      1000u   /* duty is in permille: 1000 = 100 % */
+
 typedef enum {
     ST_OK = 0x00,
     ST_BAD_CRC = 0x01,
     ST_BAD_LEN = 0x02,
     ST_UNKNOWN_CMD = 0x03,
     ST_BAD_PARAM = 0x04,
-    ST_BUSY = 0x05
+    ST_BUSY = 0x05,
+    ST_TIMEOUT = 0x06
 } cmd_status_t;
 
 typedef enum {
@@ -32,18 +39,32 @@ typedef enum {
     CMD_RESET = 0x30
 } cmd_id_t;
 
+/* What the interpreter needs from the board. A NULL pointer means the
+ * feature is not available: the command answers UNKNOWN_CMD. */
 typedef struct {
-    uint8_t reset_requested; /* set by RESET; main loop resets after sending the reply */
+    void (*gpio_write)(uint8_t level);              /* drive the loopback output */
+    uint8_t (*gpio_read)(void);                     /* read the loopback input   */
+    /* Measures write-to-interrupt latency in CPU cycles. Returns 1 and fills
+     * *cycles on success, 0 if no edge was seen (wire missing). */
+    int (*gpio_latency_cycles)(uint16_t *cycles);
+
+    /* Starts the PWM output. Returns 1 on success, 0 if the timer could not start. */
+    int (*pwm_set)(uint16_t freq_hz, uint16_t duty_permille);
+    /* Measures the duty on the capture input. Returns 1 and fills *duty_permille,
+     * 0 if the signal could not be measured (edges seen only once). */
+    int (*pwm_measure)(uint16_t *duty_permille);
+} hw_ops_t;
+
+typedef struct {
+    uint8_t reset_requested; /* set by RESET; main loop resets after the reply is sent */
+    const hw_ops_t *hw;      /* set with interp_set_hw(); NULL = no hardware commands */
 } interp_t;
 
 void interp_init(interp_t *it);
+void interp_set_hw(interp_t *it, const hw_ops_t *hw);
 
 /* Builds the response for one parser event into out (>= PROTO_MAX_FRAME bytes).
- * Returns the response size, or 0 when nothing must be sent (PROTO_NONE).
- *  - PROTO_FRAME_OK : executes the command, replies with CMD | 0x80
- *  - PROTO_BAD_CRC  : replies BAD_CRC, SEQ/CMD taken from the corrupted frame
- *  - PROTO_BAD_LEN  : replies BAD_LEN with SEQ = 0 and CMD = 0x80 (the frame
- *                     was never read, so SEQ and CMD are unknown) */
+ * Returns the response size, or 0 when nothing must be sent. */
 size_t interp_handle(interp_t *it, proto_event_t ev, const proto_parser_t *p,
                      uint8_t *out);
 

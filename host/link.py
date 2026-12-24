@@ -22,6 +22,10 @@ class SerialLink:
         """Send arbitrary bytes (used for fault injection)."""
         self._ser.write(data)
 
+    def flush_input(self) -> None:
+        """Drop bytes already received (answers left over from a previous test)."""
+        self._ser.reset_input_buffer()    
+
     def read_frame(self) -> frame.Frame:
         """Read one response frame; raises frame.Truncated on timeout."""
         head = self._ser.read(2)  # SOF + LEN

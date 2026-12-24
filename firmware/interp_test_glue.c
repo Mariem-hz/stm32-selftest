@@ -1,3 +1,5 @@
+/* PC-only glue for tests/test_interpreter_c.py and tests/test_gpio_c.py.
+ * Not part of the STM32 build. */
 #ifdef PROTO_HOST_TEST
 #include <stdlib.h>
 #include "interpreter.h"
@@ -18,10 +20,32 @@ static int fake_gpio_latency(uint16_t *cycles)
     return 1;
 }
 
+/* Fake PWM: the capture input sees exactly the duty that was set. */
+static uint16_t fake_pwm_freq;
+static uint16_t fake_pwm_duty;
+static int fake_pwm_fail;
+
+static int fake_pwm_set(uint16_t freq_hz, uint16_t duty_permille)
+{
+    fake_pwm_freq = freq_hz;
+    fake_pwm_duty = duty_permille;
+    return 1;
+}
+static int fake_pwm_measure(uint16_t *duty_permille)
+{
+    if (fake_pwm_fail) {
+        return 0;
+    }
+    *duty_permille = fake_pwm_duty;
+    return 1;
+}
+
 static const hw_ops_t fake_hw = {
     .gpio_write = fake_gpio_write,
     .gpio_read = fake_gpio_read,
     .gpio_latency_cycles = fake_gpio_latency,
+    .pwm_set = fake_pwm_set,
+    .pwm_measure = fake_pwm_measure,
 };
 
 typedef struct {
@@ -39,6 +63,9 @@ glue_t *glue_new(void)
     fake_level = 0;
     fake_latency_timeout = 0;
     fake_latency_cycles = 40;
+    fake_pwm_freq = 0;
+    fake_pwm_duty = 0;
+    fake_pwm_fail = 0;
     return g;
 }
 
@@ -59,4 +86,8 @@ void glue_set_latency(uint16_t cycles, int timeout)
     fake_latency_cycles = cycles;
     fake_latency_timeout = timeout;
 }
+
+uint16_t glue_pwm_freq(void) { return fake_pwm_freq; }
+uint16_t glue_pwm_duty(void) { return fake_pwm_duty; }
+void glue_set_pwm_fail(int fail) { fake_pwm_fail = fail; }
 #endif
