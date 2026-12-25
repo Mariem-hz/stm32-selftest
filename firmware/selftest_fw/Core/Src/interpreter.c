@@ -104,8 +104,6 @@ size_t interp_handle(interp_t *it, proto_event_t ev, const proto_parser_t *p,
         return reply(out, seq, cmd, ST_OK, be, 2);
     }
 
-    default:
-    	/* DAC and ADC commands are added on day 5. */
     case CMD_PWM_SET: {
         if (it->hw == NULL || it->hw->pwm_set == NULL) {
             return reply(out, seq, cmd, ST_UNKNOWN_CMD, NULL, 0);
@@ -138,6 +136,40 @@ size_t interp_handle(interp_t *it, proto_event_t ev, const proto_parser_t *p,
         const uint8_t be[2] = { (uint8_t)(duty >> 8), (uint8_t)(duty & 0xFFu) };
         return reply(out, seq, cmd, ST_OK, be, 2);
     }
+
+    case CMD_DAC_SET: {
+        if (it->hw == NULL || it->hw->dac_set == NULL) {
+            return reply(out, seq, cmd, ST_UNKNOWN_CMD, NULL, 0);
+        }
+        if (dlen != 2) {
+            return reply(out, seq, cmd, ST_BAD_LEN, NULL, 0);
+        }
+        const uint16_t value = (uint16_t)(((uint16_t)data[0] << 8) | data[1]);
+        if (value > DAC_MAX) {
+            return reply(out, seq, cmd, ST_BAD_PARAM, NULL, 0);
+        }
+        if (!it->hw->dac_set(value)) {
+            return reply(out, seq, cmd, ST_BUSY, NULL, 0);
+        }
+        return reply(out, seq, cmd, ST_OK, NULL, 0);
+    }
+
+    case CMD_ADC_READ: {
+        if (it->hw == NULL || it->hw->adc_read == NULL) {
+            return reply(out, seq, cmd, ST_UNKNOWN_CMD, NULL, 0);
+        }
+        if (dlen != 0) {
+            return reply(out, seq, cmd, ST_BAD_LEN, NULL, 0);
+        }
+        uint16_t value = 0;
+        if (!it->hw->adc_read(&value)) {
+            return reply(out, seq, cmd, ST_TIMEOUT, NULL, 0);
+        }
+        const uint8_t be[2] = { (uint8_t)(value >> 8), (uint8_t)(value & 0xFFu) };
+        return reply(out, seq, cmd, ST_OK, be, 2);
+    }
+
+    default:
         return reply(out, seq, cmd, ST_UNKNOWN_CMD, NULL, 0);
     }
 }

@@ -12,6 +12,11 @@
 /* PWM loopback: TIM1_CH1 (PE9) generates, TIM9 (PE5, PWM-input) measures. */
 extern TIM_HandleTypeDef htim1;
 extern TIM_HandleTypeDef htim9;
+extern DAC_HandleTypeDef hdac;
+extern ADC_HandleTypeDef hadc1;
+
+#define ADC_AVERAGE_SHIFT   4u        /* 2^4 = 16 conversions averaged */
+#define ADC_TIMEOUT_MS      10u
 
 #define TIMER_CLK_HZ     168000000u   /* APB2 timers: 2 x 84 MHz (see docs/WIRING.md) */
 #define PWM_MAX_TICKS    65000u       /* keeps one period inside the 16-bit counter */
@@ -29,6 +34,8 @@ void hw_board_init(void)
     CoreDebug->DEMCR |= CoreDebug_DEMCR_TRCENA_Msk;   /* enable the trace unit */
     DWT->CYCCNT = 0;
     DWT->CTRL |= DWT_CTRL_CYCCNTENA_Msk;              /* start the cycle counter */
+    HAL_DAC_SetValue(&hdac, DAC_CHANNEL_1, DAC_ALIGN_12B_R, 0u);
+    HAL_DAC_Start(&hdac, DAC_CHANNEL_1);              /* output stays at code 0 */
 }
 
 /* Called by the HAL from EXTI1_IRQHandler. Both edges of PD1 come here. */
@@ -150,10 +157,38 @@ static int board_pwm_measure(uint16_t *duty_permille)
     HAL_TIM_IC_Stop(&htim9, TIM_CHANNEL_2);
     return ok;
 }
+static int board_dac_set(uint16_t value)
+{
+    if (HAL_DAC_SetValue(&hdac, DAC_CHANNEL_1, DAC_ALIGN_12B_R, value) != HAL_OK) {
+        return 0;
+    }
+    return 1;
+}
+
+/* Average of 16 software-triggered conversions, rounded to nearest. */
+static int board_adc_read(uint16_t *value)
+{
+    uint32_t sum = 0;
+    for (uint32_t i = 0; i < (1u << ADC_AVERAGE_SHIFT); i++) {
+        if (HAL_ADC_Start(&hadc1) != HAL_OK) {
+            return 0;
+        }
+        if (HAL_ADC_PollForConversion(&hadc1, ADC_TIMEOUT_MS) != HAL_OK) {
+            HAL_ADC_Stop(&hadc1);
+            return 0;
+        }
+        sum += HAL_ADC_GetValue(&hadc1);
+        HAL_ADC_Stop(&hadc1);
+    }
+    *value = (uint16_t)((sum + (1u << (ADC_AVERAGE_SHIFT - 1u))) >> ADC_AVERAGE_SHIFT);
+    return 1;
+}
 const hw_ops_t hw_board_ops = {
     .gpio_write = board_gpio_write,
     .gpio_read = board_gpio_read,
     .gpio_latency_cycles = board_gpio_latency_cycles,
     .pwm_set = board_pwm_set,
     .pwm_measure = board_pwm_measure,
+	.dac_set = board_dac_set,
+	.adc_read = board_adc_read,
 };

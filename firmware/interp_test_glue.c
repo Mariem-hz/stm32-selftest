@@ -46,7 +46,31 @@ static const hw_ops_t fake_hw = {
     .gpio_latency_cycles = fake_gpio_latency,
     .pwm_set = fake_pwm_set,
     .pwm_measure = fake_pwm_measure,
+    .dac_set = fake_dac_set,
+    .adc_read = fake_adc_read,
 };
+
+/* Fake DAC -> ADC: the ADC reads back exactly the DAC code (ideal wire). */
+static uint16_t fake_dac;
+static int fake_adc_fail;
+static int fake_dac_fail;
+
+static int fake_dac_set(uint16_t value)
+{
+    if (fake_dac_fail) {
+        return 0;
+    }
+    fake_dac = value;
+    return 1;
+}
+static int fake_adc_read(uint16_t *value)
+{
+    if (fake_adc_fail) {
+        return 0;
+    }
+    *value = fake_dac;
+    return 1;
+}
 
 typedef struct {
     proto_parser_t parser;
@@ -66,7 +90,11 @@ glue_t *glue_new(void)
     fake_pwm_freq = 0;
     fake_pwm_duty = 0;
     fake_pwm_fail = 0;
+    fake_dac = 0; 
+    fake_adc_fail = 0; 
+    fake_dac_fail = 0;
     return g;
+    
 }
 
 void glue_free(glue_t *g) { free(g); }
@@ -90,4 +118,7 @@ void glue_set_latency(uint16_t cycles, int timeout)
 uint16_t glue_pwm_freq(void) { return fake_pwm_freq; }
 uint16_t glue_pwm_duty(void) { return fake_pwm_duty; }
 void glue_set_pwm_fail(int fail) { fake_pwm_fail = fail; }
+uint16_t glue_dac_value(void) { return fake_dac; }
+void glue_set_adc_fail(int fail) { fake_adc_fail = fail; }
+void glue_set_dac_fail(int fail) { fake_dac_fail = fail; }
 #endif

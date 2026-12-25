@@ -39,6 +39,9 @@ def lib(tmp_path_factory):
     c.glue_pwm_freq.restype = ctypes.c_uint16
     c.glue_pwm_duty.restype = ctypes.c_uint16
     c.glue_set_pwm_fail.argtypes = [ctypes.c_int]
+    c.glue_dac_value.restype = ctypes.c_uint16
+    c.glue_set_adc_fail.argtypes = [ctypes.c_int]
+    c.glue_set_dac_fail.argtypes = [ctypes.c_int]
     return c
 
 

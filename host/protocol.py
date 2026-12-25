@@ -33,6 +33,7 @@ CPU_HZ = 168_000_000      # STM32F407 core clock: converts DWT cycles to time
 PWM_FREQ_MIN_HZ = 10      # accepted PWM range, same values as firmware/interpreter.h
 PWM_FREQ_MAX_HZ = 20000
 PWM_DUTY_MAX = 1000       # duty is in permille: 1000 = 100 %
+DAC_MAX = 4095
 
 def cycles_to_us(cycles: int) -> float:
     """Convert CPU cycles (GPIO_LATENCY answer) to microseconds."""

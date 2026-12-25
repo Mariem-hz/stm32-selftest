@@ -1,0 +1,2 @@
+points,gain,gain_error_pct,offset_lsb,max_nonlinearity_lsb,noise_pp_lsb_at_2048
+36,1.003801,0.3801,-6.597,2.204,2
